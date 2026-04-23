@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SNAKE — Nokia Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --nokia-green: #9bbc0f;
+    --nokia-dark: #0f380f;
+    --nokia-mid: #306230;
+    --nokia-light: #8bac0f;
+    --nokia-bg: #1a1a0a;
+    --phone-gray: #2a2a2a;
+    --phone-light: #3d3d3d;
+    --phone-dark: #111;
+    --screen-bg: #9bbc0f;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0d0d0d;
+    color: var(--nokia-green);
+    font-family: 'Press Start 2P', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* Pixel noise texture */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.4;
+  }
+
+  /* HERO */
+  .hero {
+    text-align: center;
+    padding: 60px 20px 40px;
+    position: relative;
+  }
+
+  .hero-eyebrow {
+    font-family: 'VT323', monospace;
+    font-size: 18px;
+    color: var(--nokia-mid);
+    letter-spacing: 8px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    animation: blink 2s infinite;
+  }
+
+  @keyframes blink {
+    0%,49%{opacity:1}50%,100%{opacity:0.4}
+  }
+
+  .hero-title {
+    font-size: clamp(32px, 6vw, 64px);
+    color: var(--nokia-green);
+    text-shadow:
+      0 0 10px var(--nokia-green),
+      0 0 30px var(--nokia-light),
+      4px 4px 0 var(--nokia-dark);
+    margin-bottom: 10px;
+    letter-spacing: 4px;
+    animation: flicker 6s infinite;
+  }
+
+  @keyframes flicker {
+    0%,95%,100%{opacity:1}
+    96%{opacity:0.8}
+    97%{opacity:1}
+    98%{opacity:0.6}
+    99%{opacity:1}
+  }
+
+  .hero-sub {
+    font-family: 'VT323', monospace;
+    font-size: 22px;
+    color: var(--nokia-mid);
+    margin-bottom: 40px;
+    letter-spacing: 3px;
+  }
+
+  .pixel-divider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 30px auto;
+    max-width: 600px;
+  }
+
+  .pixel-divider::before,
+  .pixel-divider::after {
+    content: '';
+    flex: 1;
+    height: 2px;
+    background: repeating-linear-gradient(90deg, var(--nokia-dark) 0px, var(--nokia-dark) 6px, transparent 6px, transparent 12px);
+  }
+
+  .pixel-divider span {
+    font-size: 10px;
+    color: var(--nokia-mid);
+    white-space: nowrap;
+  }
+
+  /* PHONE CONTAINER */
+  .phone-section {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 60px;
+    padding: 20px 40px 60px;
+    flex-wrap: wrap;
+  }
+
+  .nokia-phone {
+    width: 300px;
+    background: linear-gradient(160deg, var(--phone-light) 0%, var(--phone-gray) 40%, var(--phone-dark) 100%);
+    border-radius: 30px 30px 50px 50px;
+    padding: 20px 20px 30px;
+    box-shadow:
+      0 0 0 2px #444,
+      0 0 0 4px #222,
+      0 30px 60px rgba(0,0,0,0.8),
+      inset 0 1px 0 rgba(255,255,255,0.1);
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .nokia-speaker {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .nokia-speaker span {
+    width: 4px;
+    height: 4px;
+    background: #555;
+    border-radius: 50%;
+  }
+
+  .nokia-brand {
+    text-align: center;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    color: #555;
+    letter-spacing: 4px;
+    margin-bottom: 10px;
+  }
+
+  .nokia-screen-outer {
+    background: #111;
+    border-radius: 8px;
+    padding: 8px;
+    border: 3px solid #1a1a1a;
+    box-shadow: inset 0 2px 8px rgba(0,0,0,0.9);
+    margin-bottom: 16px;
+  }
+
+  .nokia-screen {
+    background: var(--screen-bg);
+    border-radius: 4px;
+    padding: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .nokia-screen::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 3px,
+      rgba(0,0,0,0.04) 3px,
+      rgba(0,0,0,0.04) 4px
+    );
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .nokia-screen canvas {
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  .screen-hud {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 5px;
+    color: var(--nokia-dark);
+    margin-bottom: 4px;
+  }
+
+  /* Nokia keypad */
+  .nokia-keypad {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .keypad-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .key {
+    background: linear-gradient(160deg, #3a3a3a, #222);
+    border: 1px solid #111;
+    border-radius: 6px;
+    color: #aaa;
+    font-family: 'VT323', monospace;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    box-shadow: 0 3px 0 #111, 0 4px 6px rgba(0,0,0,0.5);
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+
+  .key:active, .key.pressed {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #111;
+  }
+
+  .key-nav {
+    width: 36px;
+    height: 36px;
+  }
+
+  .key-center {
+    width: 32px;
+    height: 32px;
+    background: linear-gradient(160deg, #4a4a4a, #2a2a2a);
+    border-radius: 50%;
+    font-size: 10px;
+    color: var(--nokia-green);
+    border: 2px solid #111;
+  }
+
+  .key-num {
+    width: 42px;
+    height: 28px;
+    font-size: 16px;
+  }
+
+  .nokia-navi {
+    display: grid;
+    grid-template-columns: 36px 32px 36px;
+    grid-template-rows: 36px 32px 36px;
+    gap: 2px;
+    margin-bottom: 4px;
+  }
+
+  .navi-up    { grid-column:2; grid-row:1; }
+  .navi-left  { grid-column:1; grid-row:2; }
+  .navi-ok    { grid-column:2; grid-row:2; }
+  .navi-right { grid-column:3; grid-row:2; }
+  .navi-down  { grid-column:2; grid-row:3; }
+
+  /* INFO PANEL */
+  .info-panel {
+    max-width: 340px;
+    padding-top: 20px;
+  }
+
+  .info-card {
+    background: rgba(155,188,15,0.05);
+    border: 1px solid var(--nokia-dark);
+    border-left: 3px solid var(--nokia-green);
+    padding: 20px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .info-card::before {
+    content: attr(data-label);
+    position: absolute;
+    top: -8px;
+    left: 12px;
+    background: #0d0d0d;
+    padding: 0 6px;
+    font-size: 7px;
+    color: var(--nokia-green);
+    letter-spacing: 2px;
+  }
+
+  .info-card p {
+    font-family: 'VT323', monospace;
+    font-size: 18px;
+    color: var(--nokia-mid);
+    line-height: 1.6;
+  }
+
+  .info-card p strong {
+    color: var(--nokia-green);
+  }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(155,188,15,0.1);
+    font-family: 'VT323', monospace;
+    font-size: 18px;
+  }
+
+  .stat-row:last-child { border-bottom: none; }
+  .stat-label { color: var(--nokia-mid); }
+  .stat-val { color: var(--nokia-green); }
+
+  /* FEATURES */
+  .features-section {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+  }
+
+  .section-title {
+    font-size: 12px;
+    color: var(--nokia-green);
+    text-align: center;
+    margin-bottom: 40px;
+    letter-spacing: 4px;
+    text-shadow: 0 0 10px var(--nokia-green);
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 2px;
+  }
+
+  .feature {
+    background: rgba(155,188,15,0.04);
+    border: 1px solid var(--nokia-dark);
+    padding: 24px 20px;
+    transition: background 0.2s;
+  }
+
+  .feature:hover {
+    background: rgba(155,188,15,0.08);
+  }
+
+  .feature-icon {
+    font-family: 'VT323', monospace;
+    font-size: 32px;
+    color: var(--nokia-green);
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .feature-title {
+    font-size: 7px;
+    color: var(--nokia-green);
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+  }
+
+  .feature-desc {
+    font-family: 'VT323', monospace;
+    font-size: 16px;
+    color: var(--nokia-mid);
+    line-height: 1.5;
+  }
+
+  /* FOOTER */
+  footer {
+    text-align: center;
+    padding: 30px;
+    border-top: 1px solid var(--nokia-dark);
+    font-family: 'VT323', monospace;
+    font-size: 16px;
+    color: var(--nokia-dark);
+    letter-spacing: 3px;
+  }
+
+  /* CRT flicker on screen */
+  @keyframes crt {
+    0%{opacity:1}
+    50%{opacity:0.97}
+    100%{opacity:1}
+  }
+
+  .nokia-screen { animation: crt 0.15s infinite; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: #0d0d0d; }
+  ::-webkit-scrollbar-thumb { background: var(--nokia-dark); }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-eyebrow">&#9608; NOKIA GAMES &#9608;</div>
+  <h1 class="hero-title">SNAKE</h1>
+  <p class="hero-sub">XENZIA EDITION &mdash; 2024</p>
+  <div class="pixel-divider"><span>&#9658; INSERT COIN &#9658;</span></div>
+</section>
+
+<!-- MAIN -->
+<section class="phone-section">
+
+  <!-- PHONE -->
+  <div class="nokia-phone">
+    <div class="nokia-speaker">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="nokia-brand">NOKIA</div>
+
+    <div class="nokia-screen-outer">
+      <div class="nokia-screen">
+        <div class="screen-hud">
+          <span>SCR:<span id="score-val">0</span></span>
+          <span>LVL:<span id="level-val">1</span></span>
+          <span>HI:<span id="best-val">0</span></span>
+        </div>
+        <canvas id="canvas" width="244" height="200"></canvas>
+      </div>
+    </div>
+
+    <div class="nokia-keypad">
+      <div class="nokia-navi">
+        <button class="key key-nav navi-up" id="btn-up">&#9650;</button>
+        <button class="key key-nav navi-left" id="btn-left">&#9664;</button>
+        <button class="key key-center navi-ok" id="btn-ok">OK</button>
+        <button class="key key-nav navi-right" id="btn-right">&#9654;</button>
+        <button class="key key-nav navi-down" id="btn-down">&#9660;</button>
+      </div>
+      <div class="keypad-row">
+        <button class="key key-num">1</button>
+        <button class="key key-num">2</button>
+        <button class="key key-num">3</button>
+      </div>
+      <div class="keypad-row">
+        <button class="key key-num">4</button>
+        <button class="key key-num">5</button>
+        <button class="key key-num">6</button>
+      </div>
+      <div class="keypad-row">
+        <button class="key key-num">7</button>
+        <button class="key key-num">8</button>
+        <button class="key key-num">9</button>
+      </div>
+      <div class="keypad-row">
+        <button class="key key-num">*</button>
+        <button class="key key-num">0</button>
+        <button class="key key-num">#</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INFO -->
+  <div class="info-panel">
+    <div class="info-card" data-label="HOW TO PLAY">
+      <p>
+        Use <strong>arrow keys</strong> or tap the <strong>D-PAD</strong> to move.<br><br>
+        Eat the <strong>food</strong> to grow.<br><br>
+        Catch the <strong>balloon</strong> to double your length!<br><br>
+        Walk through <strong>walls</strong> and emerge from the other side.
+      </p>
+    </div>
+
+    <div class="info-card" data-label="SCORING">
+      <div class="stat-row"><span class="stat-label">FOOD</span><span class="stat-val">+10 x LVL</span></div>
+      <div class="stat-row"><span class="stat-label">BALLOON</span><span class="stat-val">+50 x LVL</span></div>
+      <div class="stat-row"><span class="stat-label">LEVEL UP</span><span class="stat-val">EVERY 5 FOOD</span></div>
+      <div class="stat-row"><span class="stat-label">MAX SPEED</span><span class="stat-val">LVL 5+</span></div>
+    </div>
+
+    <div class="info-card" data-label="CONTROLS">
+      <div class="stat-row"><span class="stat-label">MOVE</span><span class="stat-val">ARROW / WASD</span></div>
+      <div class="stat-row"><span class="stat-label">START</span><span class="stat-val">OK / ENTER</span></div>
+      <div class="stat-row"><span class="stat-label">RESTART</span><span class="stat-val">OK AGAIN</span></div>
+    </div>
+  </div>
+
+</section>
+
+<!-- FEATURES -->
+<section class="features-section">
+  <h2 class="section-title">&#9608; GAME FEATURES &#9608;</h2>
+  <div class="features-grid">
+    <div class="feature">
+      <span class="feature-icon">&#9632;</span>
+      <div class="feature-title">WALL WRAP</div>
+      <p class="feature-desc">Pass through any wall and emerge from the opposite side. No dead ends.</p>
+    </div>
+    <div class="feature">
+      <span class="feature-icon">&#9675;</span>
+      <div class="feature-title">MEGA BALLOON</div>
+      <p class="feature-desc">Rare balloon power-up doubles your snake length instantly. Grab it before it disappears.</p>
+    </div>
+    <div class="feature">
+      <span class="feature-icon">&#9650;</span>
+      <div class="feature-title">LEVEL SYSTEM</div>
+      <p class="feature-desc">Speed increases every 5 food eaten. Score multiplier rises with level.</p>
+    </div>
+    <div class="feature">
+      <span class="feature-icon">&#9654;</span>
+      <div class="feature-title">HIGH SCORE</div>
+      <p class="feature-desc">Your best score tracked live. Beat it every session.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  &copy; 2024 SNAKE XENZIA &mdash; PRESS START TO PLAY
+</footer>
+
+<script>
+const COLS=12,ROWS=10,CELL=20;
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score-val');
+const bestEl=document.getElementById('best-val');
+const levelEl=document.getElementById('level-val');
+
+let snake,dir,nextDir,food,balloon,score,best=0,level,running,loop,ate,balloonTimer,balloonPulse;
+
+function init(){
+  snake=[{c:6,r:5},{c:5,r:5},{c:4,r:5}];
+  dir={dc:1,dr:0};nextDir={dc:1,dr:0};
+  score=0;level=1;ate=0;balloon=null;balloonTimer=0;balloonPulse=0;
+  updateHUD();spawnFood();running=false;
+  drawMsg('PRESS OK');
+}
+
+function freeCell(){
+  const occ=[...snake];
+  if(food)occ.push(food);
+  let p;
+  do{p={c:Math.floor(Math.random()*COLS),r:Math.floor(Math.random()*ROWS)};}
+  while(occ.some(s=>s.c===p.c&&s.r===p.r));
+  return p;
+}
+
+function spawnFood(){food=freeCell();}
+function spawnBalloon(){if(!balloon){balloon=freeCell();balloonTimer=80;}}
+function speed(){return Math.max(80,200-(level-1)*25);}
+
+function startGame(){
+  if(running)return;
+  running=true;
+  clearInterval(loop);
+  loop=setInterval(tick,speed());
+}
+
+function wrap(c,r){return{c:(c+COLS)%COLS,r:(r+ROWS)%ROWS};}
+
+function tick(){
+  balloonPulse=(balloonPulse+1)%30;
+  dir=nextDir;
+  const head=wrap(snake[0].c+dir.dc,snake[0].r+dir.dr);
+  if(snake.some(s=>s.c===head.c&&s.r===head.r))return die();
+  snake.unshift(head);
+  let grow=0;
+  if(head.c===food.c&&head.r===food.r){
+    score+=10*level;ate++;
+    if(ate%5===0){level++;clearInterval(loop);loop=setInterval(tick,speed());}
+    if(score>best)best=score;
+    updateHUD();spawnFood();
+    if(!balloon&&Math.random()<0.35)spawnBalloon();
+  } else if(balloon&&head.c===balloon.c&&head.r===balloon.r){
+    grow=snake.length;score+=50*level;
+    if(score>best)best=score;
+    balloon=null;balloonTimer=0;updateHUD();
+  } else {
+    snake.pop();
+  }
+  for(let i=0;i<grow;i++){const t=snake[snake.length-1];snake.push({c:t.c,r:t.r});}
+  if(balloon){balloonTimer--;if(balloonTimer<=0)balloon=null;}
+  draw();
+}
+
+function die(){
+  clearInterval(loop);running=false;
+  flashDead();
+}
+
+function flashDead(){
+  let f=0;
+  const fl=setInterval(()=>{
+    drawScene(f%2===0);
+    if(++f>5){clearInterval(fl);drawMsg('GAME OVER');}
+  },120);
+}
+
+function updateHUD(){scoreEl.textContent=score;bestEl.textContent=best;levelEl.textContent=level;}
+
+const C={dark:'#0f380f',mid:'#306230',light:'#8bac0f',bg:'#9bbc0f',balloon:'#306230'};
+
+function drawGrid(){
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle='rgba(15,56,15,0.15)';ctx.lineWidth=0.5;
+  for(let c=0;c<=COLS;c++){ctx.beginPath();ctx.moveTo(c*CELL,0);ctx.lineTo(c*CELL,canvas.height);ctx.stroke();}
+  for(let r=0;r<=ROWS;r++){ctx.beginPath();ctx.moveTo(0,r*CELL);ctx.lineTo(canvas.width,r*CELL);ctx.stroke();}
+}
+
+function drawSnake(dead){
+  snake.forEach((seg,i)=>{
+    const x=seg.c*CELL,y=seg.r*CELL;
+    if(i===0){ctx.fillStyle=dead?C.mid:C.dark;}
+    else{const fade=1-(i/snake.length)*0.4;ctx.fillStyle=dead?`rgba(48,98,48,${fade})`:`rgba(15,56,15,${fade})`;}
+    ctx.fillRect(x+1,y+1,CELL-2,CELL-2);
+    if(i===0&&!dead){
+      ctx.fillStyle=C.bg;
+      const ex=dir.dc===1?x+13:dir.dc===-1?x+4:x+5;
+      const ey=dir.dr===1?y+13:dir.dr===-1?y+4:y+5;
+      const ex2=dir.dc!==0?ex:x+13;const ey2=dir.dr!==0?ey:y+13;
+      ctx.beginPath();ctx.arc(ex,ey,2,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.arc(ex2,ey2,2,0,Math.PI*2);ctx.fill();
+    }
+  });
+}
+
+function drawFood(){
+  ctx.fillStyle=C.dark;
+  const x=food.c*CELL+2,y=food.r*CELL+2;
+  ctx.fillRect(x,y,CELL-4,CELL-4);
+  ctx.fillStyle=C.bg;ctx.fillRect(x+2,y+2,4,4);
+}
+
+function drawBalloon(){
+  if(!balloon)return;
+  const cx=balloon.c*CELL+CELL/2,cy=balloon.r*CELL+CELL/2;
+  const pulse=Math.sin(balloonPulse*Math.PI/15)*1.5;
+  const r=7+pulse;
+  const urgency=balloonTimer<20?balloonTimer/20:1;
+  ctx.globalAlpha=0.3+urgency*0.6;
+  ctx.fillStyle=C.dark;
+  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=C.mid;
+  ctx.beginPath();ctx.arc(cx-2,cy-2,3,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=C.dark;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(cx,cy+r);ctx.lineTo(cx+1,cy+r+4);ctx.stroke();
+  ctx.globalAlpha=1;
+  ctx.fillStyle=C.dark;ctx.font='bold 6px monospace';ctx.textAlign='center';
+  ctx.fillText('2x',cx,cy+2);
+}
+
+function drawMsg(msg){
+  ctx.fillStyle='rgba(155,188,15,0.85)';ctx.fillRect(20,70,204,50);
+  ctx.fillStyle=C.dark;ctx.font='bold 10px "Press Start 2P", monospace';ctx.textAlign='center';
+  ctx.fillText(msg,122,100);
+  ctx.font='7px "Press Start 2P", monospace';
+  ctx.fillText(msg==='GAME OVER'?'SCR:'+score+' OK=RESTART':'OK OR ARROW KEY',122,116);
+}
+
+function drawScene(dead){drawGrid();drawSnake(dead);drawFood();drawBalloon();}
+function draw(){drawScene(false);}
+
+function setDir(dc,dr){
+  if(dc===-dir.dc&&dr===-dir.dr)return;
+  nextDir={dc,dr};
+  if(!running)startGame();
+}
+
+document.addEventListener('keydown',e=>{
+  const map={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
+  const v=map[e.key];
+  if(v){e.preventDefault();setDir(v[0],v[1]);}
+  if(e.key==='Enter'||e.key===' '){
+    if(!running){init();startGame();}
+  }
+});
+
+document.getElementById('btn-up').addEventListener('click',()=>setDir(0,-1));
+document.getElementById('btn-down').addEventListener('click',()=>setDir(0,1));
+document.getElementById('btn-left').addEventListener('click',()=>setDir(-1,0));
+document.getElementById('btn-right').addEventListener('click',()=>setDir(1,0));
+document.getElementById('btn-ok').addEventListener('click',()=>{
+  if(!running){init();startGame();}
+});
+
+init();
+</script>
+</body>
+</html>
